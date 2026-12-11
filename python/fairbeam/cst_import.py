@@ -50,7 +50,7 @@ OUTLINE_TOL = 0.01
 THIN_METAL = 0.1
 THIN_WIRE_RADIUS = 0.01   # mm: the radius given to a CST curve wire of radius 0
 CIRCLE_SEGMENTS = 64
-MAX_SOURCE = 4_000_000
+MAX_SOURCE = 12_000_000
 # bounds on what a (hostile or broken) macro can make the import do: the history text its string
 # variables build (s = s + s doubles it), the tokens and nesting of one expression, the shapes,
 # transforms per shape and nested Booleans per solid (each of these is refused beyond the bound)
@@ -898,7 +898,7 @@ class _Frame:
 
 # ---------------------------------------------------------------------------- the importer
 
-MAX_STL_TRIANGLES = 200_000
+MAX_STL_TRIANGLES = 2_000_000
 
 
 def parse_stl(raw: bytes) -> tuple[list[list[float]], list[list[int]]]:

@@ -179,6 +179,9 @@ export interface DesignFieldPlane {
   frequencies: Expr[];
 }
 
+/** Automatic-mesh settings a design can fix by hand (mesh.overrides, python/fairbeam/design.py). */
+export type MeshOverrideKey = "cells_per_wavelength" | "edge_rule" | "air_cells_per_wavelength" | "max_ratio" | "pad" | "dielectric_cells" | "min_cell";
+
 /** Explicit world-coordinate mesh caps. Expressions remain in the saved Design length unit. */
 export interface LocalMeshRegion {
   id: string;
@@ -214,9 +217,14 @@ export interface Design {
     /** Missing/auto keeps the legacy editor and server auto-mesh behavior. */
     mode?: "auto" | "design" | "manual";
     lines?: Record<Axis, Expr[]>;
-    automatic?: { mode?: "auto" | "design"; refine_features?: boolean; overrides?: Partial<Record<"cells_per_wavelength" | "edge_rule" | "air_cells_per_wavelength" | "max_ratio" | "pad" | "dielectric_cells", Expr | null | "thirds" | "edge">> };
-    overrides?: Partial<Record<"cells_per_wavelength" | "edge_rule" | "air_cells_per_wavelength" | "max_ratio" | "pad" | "dielectric_cells", Expr | null | "thirds" | "edge">>;
+    /** Automatic settings kept while authored manual lines are in use (Switch to automatic restores them). */
+    automatic?: { mode?: "auto" | "design"; refine_features?: boolean; thin_metal?: "sheet" | "volume";
+      cells_per_wavelength?: Expr; pad?: Expr | null; edge_rule?: "thirds" | "edge"; max_ratio?: Expr; air_cells_per_wavelength?: Expr | null; min_cell?: Expr | null;
+      overrides?: Partial<Record<MeshOverrideKey, Expr | null | "thirds" | "edge">> };
+    overrides?: Partial<Record<MeshOverrideKey, Expr | null | "thirds" | "edge">>;
     cells_per_wavelength?: Expr; pad?: Expr | null;
+    /** Minimum mesh cell (mm): automatic lines closer than this are merged; empty: the mesher's default */
+    min_cell?: Expr | null;
     edge_rule?: "thirds" | "edge"; max_ratio?: Expr; air_cells_per_wavelength?: Expr | null;
     /** "sheet" (default): metal bricks much thinner than the mesh are built as zero-thickness sheets */
     thin_metal?: "sheet" | "volume";

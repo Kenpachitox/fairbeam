@@ -1735,8 +1735,8 @@ folder** opens the folder in the system's file manager. The renderer and its cod
   its line: the editor marks the line, the message shows under the header and the design is not
   touched. **Done** with changes that were not applied asks before discarding them.
   Edit needs a connected run server, because it runs your Python on your computer: the web demo shows
-  the button disabled with the reason. The script runs in a child process with a 20 s limit and a
-  512 KB size limit, one at a time, and `FDTD.Run` / `Simulation.run` raise instead of starting the
+  the button disabled with the reason. The script runs in a child process with a 180 s limit (`FAIRBEAM_SCRIPT_TIMEOUT_S`) and an
+  8 MiB size limit, one at a time, and `FDTD.Run` / `Simulation.run` raise instead of starting the
   solver. This is not a sandbox: the script can do whatever Python can, so apply only your own code.
 
 Python export writes `FAIRBEAM_ORGANIZATION`, containing only optional `components`

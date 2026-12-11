@@ -46,7 +46,7 @@ export default function NecTransferPanel(props: { starter?: CalculatorInput }) {
   const importFile = async (file: File | undefined) => {
     if (!file || !referenceValid() || serverState() !== 'online') return;
     invalidate();const token=generation, referenceOhm=number(reference());setError('');setMessage('');
-    if (file.size > 1024*1024) { setError(t('necTransfer.tooLarge'));return; }
+    if (file.size > 16*1024*1024) { setError(t('necTransfer.tooLarge'));return; }
     setBusy(true);
     try {
       // Preserve the original UTF-8 BOM and reject malformed bytes: the report

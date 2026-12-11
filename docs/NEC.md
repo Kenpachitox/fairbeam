@@ -61,7 +61,7 @@ and, for an unedited import, the original UTF-8 source hash and card counts.
 After an edit, the record describes the new geometry, not the original source.
 No import, edit or export implies a successful simulation.
 
-The importer accepts at most 1 MiB, 4096 lines and 512 characters per card.
+The importer accepts at most 16 MiB, 200 000 lines and 512 characters per card.
 Fields must be explicit whitespace-separated numbers. Supported cards are
 `CM/CE`, `GW`, `GE 0`, `GN -1`, `EK 0`, optional `PT -1`, one real 1 V
 `EX 0` source, linear `FR 0` requests followed by `XQ 0` or the adapter's
@@ -92,7 +92,7 @@ and `import.json`. It does not download or run NEC2++.
 frequency_ghz, reference_ohm}}`. It returns the validated model, pattern flag,
 deck, export manifest and import report (null for newly created or edited
 models). Invalid models return 422. The existing local-host/origin checks and
-1 MiB JSON request limit apply; JSON escaping can make this limit smaller than
+16 MiB JSON request limit for text sources apply; JSON escaping can make this limit smaller than
 the CLI's file limit.
 
 ## Run

@@ -21,7 +21,7 @@ from .messages import Message, descriptor
 
 STATE_SCHEMA = "fairbeam.document-workspace/1"
 RUN_SCHEMA = "fairbeam.document-run/1"
-MAX_STATE = 16 * 1024 * 1024
+MAX_STATE = 64 * 1024 * 1024
 _LOG = logging.getLogger(__name__)
 
 

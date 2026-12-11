@@ -198,6 +198,7 @@ import ast
 import json
 import keyword
 import math
+import os
 import re
 import sys
 import types
@@ -2630,8 +2631,9 @@ AUTO_PULSES = 4
 #: predicted on the fixed design; 3.08e-14 s against 3.88e-14 s on the broken one), so every
 #: prediction assumes this fraction of the analytic timestep
 DT_SAFETY = 0.8
-#: cells x timesteps a run may need before Run is blocked: about 20 minutes on a CPU at 250 MCells/s
-RUN_BUDGET_CELL_STEPS = 2.0e11
+#: cells x timesteps a run may need before Run is blocked: about 3.5 hours on a CPU at 250 MCells/s
+#: (FAIRBEAM_RUN_BUDGET_CELL_STEPS overrides it)
+RUN_BUDGET_CELL_STEPS = float(os.environ.get("FAIRBEAM_RUN_BUDGET_CELL_STEPS", 3.0e12))
 #: ... and only when the pulse alone takes this fraction of the long-standing 60000 limit: a big mesh
 #: whose pulse fits comfortably (a 3.5 M cell collinear array, 37000 steps) is slow but fine, while a mesh
 #: whose pulse leaves no room for the decay in 60000 is the failure this budget exists for
@@ -2640,9 +2642,9 @@ BLOCK_PULSE_FRACTION = 0.75
 #: (about 7 minutes on a CPU at 250 MCells/s). The end criterion stops a converging run long before; the high
 #: limit only costs time on runs that would otherwise be cut off while a thin, high-Q cavity is still ringing
 #: (a 0.254 mm RT5880 patch needs 3 to 4 times the old 60000)
-AUTO_BUDGET_CELL_STEPS = 1.0e11
-#: ... and never more than this many timesteps, whatever the mesh
-AUTO_MAX_TIMESTEPS = 600000
+AUTO_BUDGET_CELL_STEPS = float(os.environ.get("FAIRBEAM_AUTO_BUDGET_CELL_STEPS", 5.0e11))
+#: ... and never more than this many timesteps, whatever the mesh (FAIRBEAM_AUTO_MAX_TIMESTEPS overrides it)
+AUTO_MAX_TIMESTEPS = int(os.environ.get("FAIRBEAM_AUTO_MAX_TIMESTEPS", 3_000_000))
 
 
 def auto_timesteps(dt_s: float, f_max_hz: float, nodes: float) -> dict:
@@ -3110,7 +3112,7 @@ def build(d: dict, values: dict):
         sim.set_focus(lo.tolist(), hi.tolist())
     if mode == "design":
         overrides = m.get("overrides", {})
-        allowed = {"cells_per_wavelength", "edge_rule", "air_cells_per_wavelength", "max_ratio", "pad", "dielectric_cells"}
+        allowed = {"cells_per_wavelength", "edge_rule", "air_cells_per_wavelength", "max_ratio", "pad", "dielectric_cells", "min_cell"}
         if not isinstance(overrides, dict):
             raise DesignError("overrides must be an object", "mesh.overrides")
         unknown = set(overrides) - allowed
@@ -3137,6 +3139,8 @@ def build(d: dict, values: dict):
                                  else "No dielectric; this minimum is unused"),
         }
         for key, value in overrides.items():
+            if key == "min_cell" and value is None:
+                continue   # no minimum cell: the mesher's own default
             if key == "edge_rule":
                 if value not in ("edge", "thirds"):
                     raise DesignError('edge_rule must be "thirds" or "edge"', f"mesh.overrides.{key}")
@@ -3153,6 +3157,8 @@ def build(d: dict, values: dict):
                     raise DesignError("must be > 1", f"mesh.overrides.{key}")
                 if key == "pad" and value < 0:
                     raise DesignError("must be >= 0", f"mesh.overrides.{key}")
+                if key == "min_cell" and not value > 0:
+                    raise DesignError("minimum cell must be > 0", f"mesh.overrides.{key}")
             chosen[key] = value
             notes[key] = f"Manual override: {value}"
         if "air_cells_per_wavelength" not in overrides:
@@ -3180,6 +3186,12 @@ def build(d: dict, values: dict):
         kw["max_ratio"] = num(m["max_ratio"], "mesh.max_ratio")
         if kw["max_ratio"] <= 1:
             raise DesignError("max_ratio must be > 1", "mesh.max_ratio")
+    if mode == "auto" and m.get("min_cell") is not None:
+        # the minimum mesh cell: lines closer than this are merged (automesh ``min_cell``); it also bounds
+        # how fine local feature requests may go
+        kw["min_cell"] = num(m["min_cell"], "mesh.min_cell")
+        if not kw["min_cell"] > 0:
+            raise DesignError("minimum cell must be > 0", "mesh.min_cell")
     if mode == "auto" and m.get("air_cells_per_wavelength") is not None:
         kw["air_cells_per_wavelength"] = num(m["air_cells_per_wavelength"], "mesh.air_cells_per_wavelength")
         if not 0 < kw["air_cells_per_wavelength"] <= kw["cells_per_wavelength"]:
@@ -3474,27 +3486,42 @@ def _static_priorities(d: dict) -> list:
     return out
 
 
-def to_python(d: dict) -> str:
+def to_python(d: dict, strict: bool = True) -> str:
     """The design as an equivalent Python model file (one-way: for moving on to code). Thin metal
-    is written as the sheets the build makes of it (``thin_sheets``, at the default values)."""
-    check_design(d)
+    is written as the sheets the build makes of it (``thin_sheets``, at the default values).
+
+    ``strict=False`` skips the up-front design checks (structure, dispersion, coaxial ports and sheet
+    transforms): a design that still has errors is written as far as it goes, so it can be fixed in
+    the Python panel instead of blocking the export. The generated ``build`` still runs the checks."""
+    def checked(step):
+        try:
+            step()
+        except (DesignError, ValueError):
+            if strict:
+                raise
+
+    checked(lambda: check_design(d))
     from .designer_dispersion import resolved_input
     for material in d.get("materials", []):
         if "dispersion" in material:
-            try:
-                resolved_input(material, lambda value: evaluate(value, resolve_names(d, {})))
-            except ValueError as error:
-                raise DesignError(str(error), f"materials.{material['name']}.dispersion") from error
+            def _dispersion(material=material):
+                try:
+                    resolved_input(material, lambda value: evaluate(value, resolve_names(d, {})))
+                except ValueError as error:
+                    raise DesignError(str(error), f"materials.{material['name']}.dispersion") from error
+            checked(_dispersion)
     if any(p.get("type") == "coaxial" for p in d.get("ports", [])):
         from .coax import resolved_coax
-        coax_num, _ = _evaluator(resolve_names(d, {}))
-        for i, port in enumerate(d.get("ports", [])):
-            if port.get("type") == "coaxial":
-                try:
-                    resolved_coax(port, d.get("materials", []), coax_num)
-                except ValueError as error:
-                    raise DesignError(str(error), f"ports[{i}]") from error
-    require_safe_sheet_transforms(d, resolve_names(d, {}))
+        def _coax():
+            coax_num, _ = _evaluator(resolve_names(d, {}))
+            for i, port in enumerate(d.get("ports", [])):
+                if port.get("type") == "coaxial":
+                    try:
+                        resolved_coax(port, d.get("materials", []), coax_num)
+                    except ValueError as error:
+                        raise DesignError(str(error), f"ports[{i}]") from error
+        checked(_coax)
+    checked(lambda: require_safe_sheet_transforms(d, resolve_names(d, {})))
     guard_materials = [mt for mt in d.get("materials", []) if mt.get("kind") == "metal"]
     guard_names = {mt["name"] for mt in guard_materials}
     guard_parts = []
@@ -3870,6 +3897,8 @@ def to_python(d: dict) -> str:
                     "air_cells_per_wavelength": air,
                     "max_ratio": e(ov["max_ratio"]) if "max_ratio" in ov else "1.4", "dielectric_cells": e(ov["dielectric_cells"]) if "dielectric_cells" in ov else ("5" if has_dielectric else "4"),
                     "pad": e(ov["pad"]) if "pad" in ov else pad_expr}
+        if ov.get("min_cell") is not None:
+            adaptive["min_cell"] = e(ov["min_cell"])
         adaptive["refine_features"] = repr(mm.get("refine_features", False))
         args = ", ".join(f"{k}={v}" for k, v in adaptive.items())
         out.append(f"    sim.auto_mesh({args}{local_arg})")
@@ -3882,6 +3911,7 @@ def to_python(d: dict) -> str:
         max_ratio = f", max_ratio={e(mm['max_ratio'])}" if "max_ratio" in mm else ""
         air_cpw = (f", air_cells_per_wavelength={e(mm['air_cells_per_wavelength'])}"
                    if mm.get("air_cells_per_wavelength") is not None else "")
+        air_cpw += f", min_cell={e(mm['min_cell'])}" if mm.get("min_cell") is not None else ""
         out.append(f"    sim.auto_mesh(cells_per_wavelength={e(mm.get('cells_per_wavelength', 20))}{edge_rule}{max_ratio}{air_cpw}{pad}, refine_features={mm.get('refine_features', False)!r}{local_arg})")
     if "local_regions" in mm or "axis_precision" in mm:
         out.append("    from fairbeam.local_mesh import capture_design_regions")

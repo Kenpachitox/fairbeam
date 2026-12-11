@@ -782,18 +782,18 @@ class PcbApi(unittest.TestCase):
         st, err = self.request("POST", "/api/import/pcb", {"files": [big]})
         self.assertEqual(st, 413, err)
         self.assertIn("larger than", err["error"])
-        one = self.blob("a.dxf", b"0" * 5_500_000)
+        one = self.blob("a.dxf", b"0" * (MAX_PCB_TOTAL // 3 + 1000))
         with self.assertRaisesRegex(ApiError, "together are larger") as cm:
             self.app.import_pcb({"files": [one, {**one, "name": "b.dxf"}, {**one, "name": "c.dxf"}]})
         self.assertEqual(cm.exception.status, 413)
-        self.assertEqual((MAX_PCB_FILES, MAX_PCB_FILE, MAX_PCB_TOTAL), (12, 8_000_000, 16_000_000))
-        # the body limit: 1 MiB for the other routes (the CST macro import too), the base64 of all files for the two PCB
+        self.assertEqual((MAX_PCB_FILES, MAX_PCB_FILE, MAX_PCB_TOTAL), (12, 32_000_000, 64_000_000))
+        # the body limit: 16 MiB for text sources (the CST macro import), the base64 of all files for the two PCB
         # routes (a declared length is enough: the server refuses before it reads)
         import http.client
 
-        from fairbeam.server import MAX_BODY, MAX_PCB_BODY
+        from fairbeam.server import MAX_PCB_BODY, MAX_SOURCE_BODY
 
-        for path, size in (("/api/import/cst", MAX_BODY + 1), ("/api/import/pcb", MAX_PCB_BODY + 1),
+        for path, size in (("/api/import/cst", MAX_SOURCE_BODY + 1), ("/api/import/pcb", MAX_PCB_BODY + 1),
                            ("/api/designs", MAX_PCB_BODY + 1)):
             conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
             conn.request("POST", path, headers={"Host": f"127.0.0.1:{self.port}", "Content-Type": "application/json",

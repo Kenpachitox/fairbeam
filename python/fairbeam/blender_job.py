@@ -32,7 +32,7 @@ PORT_MODES = {"hidden": "hidden", "none": "hidden", "marker": "marker", "red": "
               "sma": "connector", "auto": "auto"}
 MAX_SIDE = 8192
 MAX_ANGLES = 12
-MAX_GLB = 120_000_000
+MAX_GLB = 512_000_000
 
 
 def safe_name(text: str, fallback: str = "design") -> str:

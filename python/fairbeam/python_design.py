@@ -25,9 +25,10 @@ from pathlib import Path
 
 from . import procutil
 
-TIMEOUT_S = 20.0
-MAX_SOURCE = 512 * 1024
-OUTPUT_LIMIT = 4000
+# a script that builds a large array or imports a big data file can take minutes, not seconds
+TIMEOUT_S = float(os.environ.get("FAIRBEAM_SCRIPT_TIMEOUT_S", 180.0))
+MAX_SOURCE = 8 * 1024 * 1024
+OUTPUT_LIMIT = 16000
 
 
 class ScriptError(Exception):
@@ -93,7 +94,7 @@ def convert_script(source: str, timeout: float = TIMEOUT_S) -> dict:
     if not isinstance(source, str) or not source.strip():
         raise ScriptError("the script is empty")
     if len(source.encode("utf-8")) > MAX_SOURCE:
-        raise ScriptError(f"the script is larger than {MAX_SOURCE // 1024} KB")
+        raise ScriptError(f"the script is larger than {MAX_SOURCE // (1024 * 1024)} MB")
     with tempfile.TemporaryDirectory(prefix="fairbeam-py-") as tmp:
         script, out = str(Path(tmp, "design_script.py").resolve()), str(Path(tmp, "result.json"))
         Path(script).write_text(source, encoding="utf-8")
@@ -143,7 +144,12 @@ def apply_script(source: str, timeout: float = TIMEOUT_S, model: dict | None = N
     try:
         regenerated = to_python(res["design"])
     except DesignError as e:
-        raise ScriptError(str(e)) from None
+        # the script built a design that still has errors (shown in Checks): apply it anyway, so the
+        # user can keep fixing it in the panel or in the designer
+        try:
+            regenerated = to_python(res["design"], strict=False)
+        except Exception:  # noqa: BLE001
+            raise ScriptError(str(e)) from None
     try:
         normalized = not _same(res["design"], convert_script(regenerated, timeout)["design"])
     except ScriptError:

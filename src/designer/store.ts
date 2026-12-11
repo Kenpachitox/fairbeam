@@ -538,7 +538,9 @@ export async function enterDesign(id: string) {
   else schedulePreview(0);
 }
 
-export async function exportPython(): Promise<string | null> {
+/** The saved design as Python. `onWarning` receives the server's note when the design has errors:
+ * the script is still returned (written without the up-front checks) so it can be fixed in code. */
+export async function exportPython(onWarning?: (warning: string) => void): Promise<string | null> {
   let f = file();
   if (!f) return null;
   if (dirty()) {
@@ -549,8 +551,10 @@ export async function exportPython(): Promise<string | null> {
   }
   const ticket = asyncState.ticket();
   try {
-    const source = (await api.designPython(f.id)).source;
+    const exported = await api.designPython(f.id);
+    const source = exported.source;
     if (!asyncState.isDocumentCurrent(ticket)) return null;
+    if (exported.warning) onWarning?.(exported.warning);
     if (dirty()) {
       setMessage({ tone: "warn", text: t("store.saveFirst") });
       return null;

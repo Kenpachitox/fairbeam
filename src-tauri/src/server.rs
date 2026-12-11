@@ -38,10 +38,10 @@ pub enum DocumentOperation {
     Archive,
 }
 
-const DOCUMENT_RESPONSE_LIMIT: usize = 64 * 1024 * 1024;
+const DOCUMENT_RESPONSE_LIMIT: usize = 512 * 1024 * 1024;
 const DOCUMENT_REQUEST_LIMIT: usize = 16 * 1024;
-const DOCUMENT_SAVE_REQUEST_LIMIT: usize = 32 * 1024 * 1024;
-const DOCUMENT_REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
+const DOCUMENT_SAVE_REQUEST_LIMIT: usize = 256 * 1024 * 1024;
+const DOCUMENT_REQUEST_TIMEOUT: Duration = Duration::from_secs(600);
 
 impl DocumentClient {
     pub fn request(

@@ -21,8 +21,9 @@ const ID_RE = /^[a-z][a-z0-9_]{1,40}$/;
 const RESERVED_ID_RE = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/;
 const suggestId = (name: string) =>
   name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^[^a-z]+/, "").replace(/_+$/, "").slice(0, 41);
-/** the server takes request bodies up to 1 MiB (JSON-escaped text grows a little) */
-const MAX_BYTES = 900_000;
+/** the server takes a CST macro body up to 16 MiB (MAX_SOURCE_BODY) and a macro up to 12 MB (cst_import.MAX_SOURCE);
+ * JSON-escaped text grows a little */
+const MAX_BYTES = 12_000_000;
 
 /** A server error in the language of the page (a message the server words in both languages carries both). */
 export function importErrorText(a: ApiError): string {
@@ -87,7 +88,7 @@ export default function CstImportDialog() {
     setFileName(label);
     const size = file ? file.size : new Blob([pastedText]).size;
     if (size > MAX_BYTES) {
-      setError(t("cstImport.tooLarge", { file: label, size: fmt.fixed(size / 1e6, 1), max: fmt.fixed(0.9, 1) }));
+      setError(t("cstImport.tooLarge", { file: label, size: fmt.fixed(size / 1e6, 1), max: fmt.fixed(MAX_BYTES / 1e6, 1) }));
       return;
     }
     setReading(true);

@@ -48,7 +48,7 @@ from .design import DesignError, blank_design, boolean_primitives, check_design,
 from .design_checks import lint, polygon_problems
 from .materials import design_material, get as library_get
 
-MAX_SOURCE = 32_000_000       # bytes per file
+MAX_SOURCE = 128_000_000      # bytes per file
 MAX_RINGS = 20000             # closed outlines per import
 MAX_NEST = 1500               # outlines whose nesting (holes) is worked out
 MAX_ARC_SEGMENTS = 2048

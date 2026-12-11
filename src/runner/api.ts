@@ -660,7 +660,8 @@ export const api = {
     call<{ id: string; hash: string; backup: string | null; backup_scope?: string; validation: Validation }>("PUT", `/designs/${encodeURIComponent(id)}`, { design, base_hash: baseHash, backup_scope: scope }),
   renameDesign: (id: string, name: string, baseHash: string, scope?: string) => call<{ id: string; file: string; name: string; previous_name: string; hash: string; backup_scope?: string }>("POST", `/designs/${encodeURIComponent(id)}/rename`, { name, base_hash: baseHash, backup_scope: scope }),
   designLocation: (id: string) => call<{ id: string; path: string }>("GET", `/designs/${encodeURIComponent(id)}/location`),
-  designPython: (id: string) => call<{ id: string; source: string }>("GET", `/designs/${encodeURIComponent(id)}/python`),
+  /** `warning`: the design has errors; the script was written without the up-front checks so it can be fixed in code */
+  designPython: (id: string) => call<{ id: string; source: string; warning?: string }>("GET", `/designs/${encodeURIComponent(id)}/python`),
   /** a model script built into a design, never solved (python/fairbeam/python_design.py); a 422 carries `data.line` and `data.timeout` */
   designFromPython: (source: string, model?: Design["model"]) =>
     call<{ design: Design; python: string; normalized: boolean; output: string }>("POST", "/design/from-python", { source, model }),

@@ -17,6 +17,10 @@ export const isPythonPanelActive = pythonPanelActive;
 let request = 0;
 const [source, setSource] = createSignal<string | null>(null);
 const [panelError, setPanelError] = createSignal("");
+// the server wrote the script although the design has errors (it can be fixed here, in code)
+const [exportWarning, setExportWarning] = createSignal("");
+// the last script this panel showed for each document: Edit still works from it when a later export fails
+const lastSource = new Map<string, string>();
 const [feedback, setFeedback] = createSignal("");
 const [copied, setCopied] = createSignal(false);
 const [stale, setStale] = createSignal(false);
@@ -71,12 +75,20 @@ async function refreshSource(preserveSource = false) {
   if (!preserveSource) setSource(null);
   setPanelError("");
   setFeedback("");
-  const text = await exportPython();
+  setExportWarning("");
+  // only a message the export itself left is its reason: an older one (e.g. "Saved with 2 warnings")
+  // is not an export failure and must not read as one
+  const before = message();
+  let warning = "";
+  const text = await exportPython((w) => { warning = w; });
   if (ticket !== request || !pythonPanelActive()) return;
   if (text === null) {
-    setPanelError(message()?.text ?? t("python.loadFailed"));
+    const now = message();
+    setPanelError(now && now !== before ? now.text : t("python.loadFailed"));
     return;
   }
+  setExportWarning(warning);
+  lastSource.set(panelOwner, text);
   setSource(text);
   setStale(false);
   setSourceChanged(false);
@@ -105,6 +117,7 @@ export async function openPythonPanel(): Promise<void> {
   setStale(false);
   setSourceChanged(false);
   setCopied(false);
+  setExportWarning("");
   setSource(null);
   const design = draft;
   if (design?.python_source_model) {
@@ -152,8 +165,11 @@ export function PythonPanel() {
   }));
   const shown = () => (editing() ? editText() : source());
   const offline = () => serverState() !== "online";
+  // Edit works from the current script or, when the export failed (a design with errors the server
+  // could not write at all), from the last script shown for this design
+  const editable = () => source() ?? lastSource.get(panelOwner) ?? null;
   const startEdit = () => {
-    const text = source();
+    const text = editable();
     if (text === null || offline()) return;
     setEditText(text);
     setBaseText(text);
@@ -197,6 +213,8 @@ export function PythonPanel() {
         return;
       }
       setSource(outcome.python);
+      lastSource.set(panelOwner, outcome.python);
+      setExportWarning("");
       setStale(false);
       setSourceChanged(false);
       const untouched = editText() === sent;
@@ -242,7 +260,7 @@ export function PythonPanel() {
             <button class="btn btn-primary" data-action="python-apply" onClick={() => void apply()} disabled={applying() || offline()} title={t("python.edit.applyTitle")}><Play size={14} aria-hidden="true" /> {applying() ? t("python.edit.applying") : t("python.edit.apply")}</button>
             <button class="btn btn-ghost" data-action="python-done" onClick={() => void stopEdit()} title={t("python.edit.doneTitle")}>{t("python.edit.done")}</button>
           </>}>
-            <button class="btn btn-ghost" data-action="python-edit" onClick={startEdit} disabled={source() === null || offline()} title={offline() ? t("python.edit.needServer") : t("python.edit.title")} aria-describedby={offline() ? "python-edit-offline" : undefined}><Pencil size={14} aria-hidden="true" /> {t("python.edit")}</button>
+            <button class="btn btn-ghost" data-action="python-edit" onClick={startEdit} disabled={editable() === null || offline()} title={offline() ? t("python.edit.needServer") : t("python.edit.title")} aria-describedby={offline() ? "python-edit-offline" : undefined}><Pencil size={14} aria-hidden="true" /> {t("python.edit")}</button>
           </Show>
           <button class="btn btn-ghost" onClick={() => void copy()} disabled={shown() === null}><Show when={copied()} fallback={<Copy size={14} aria-hidden="true" />}>{<Check size={14} aria-hidden="true" />}</Show> {copied() ? t("python.copiedShort") : t("common.copy")}</button>
           <button class="btn btn-ghost" onClick={() => void save()} disabled={shown() === null}><Download size={14} aria-hidden="true" /> {t("python.save")}</button>
@@ -253,8 +271,9 @@ export function PythonPanel() {
       <Show when={sourceChanged() && !editing()}><p class="python-panel-note" role="status">{t("python.sourceChanged")}</p></Show>
       <Show when={offline() && !editing()}><p id="python-edit-offline" class="python-panel-note">{t("python.edit.needServer")}</p></Show>
       <Show when={editing()}><p class="python-panel-note">{t("python.edit.hint")}<Show when={unapplied()}> <strong>{t("python.edit.unsaved")}</strong></Show></p></Show>
+      <Show when={exportWarning() && !editing()}><p class="python-panel-note python-panel-warning" role="status">{t("python.exportWarning", { message: exportWarning() })}</p></Show>
       <Show when={panelError()}><p class="python-panel-error" role="alert">{panelError()}</p></Show>
-      <Show when={source() !== null} fallback={<Show when={!panelError()}><p class="python-panel-loading" role="status">{t("python.loading")}</p></Show>}>
+      <Show when={source() !== null || editing()} fallback={<Show when={!panelError()}><p class="python-panel-loading" role="status">{t("python.loading")}</p></Show>}>
         <Show when={editing()} fallback={<PythonSourceView source={source()!} />}>
           <PythonSourceEditor text={editText()} ariaLabel={t("python.edit.label")} error={scriptError()}
             onChange={(text) => { setEditText(text); if (scriptError()) { setScriptError(null); setPanelError(""); } }}

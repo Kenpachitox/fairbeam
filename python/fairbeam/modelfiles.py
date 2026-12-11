@@ -56,9 +56,9 @@ BUNDLED_PROJECT_FILES = frozenset({
     "wideband-dipole-867.json", "yagi-867.json",
     "hf-dipole-7mhz.json", "hf-dipole-14mhz.json",
 })
-MAX_SOURCE = 256 * 1024
+MAX_SOURCE = 8 * 1024 * 1024
 # a design file is data, not code: one with mesh solids from a scan (a micro-CT tooth: about 30 000 triangles) is a few MB
-MAX_DESIGN = 32 << 20
+MAX_DESIGN = 256 << 20
 HISTORY_KEEP = 50
 DESIGN_SUFFIX = ".design.json"  # fairbeam.design: a model described as data, edited in the designer
 DELETED_PREFIX = "deleted-"  # a deleted design, kept in its history folder
@@ -283,7 +283,7 @@ def save_model(models_dir: Path, history_dir: Path, model_id: str, source, base_
         if is_readonly(model_id):
             raise ModelFileError(403, f"{model_id} is a bundled example and read-only; duplicate it to edit")
         if not isinstance(source, str) or len(source.encode("utf-8")) > MAX_SOURCE:
-            raise ModelFileError(422, f"source must be text of at most {MAX_SOURCE // 1024} KB")
+            raise ModelFileError(422, f"source must be text of at most {MAX_SOURCE >> 20} MB")
         current = path.read_text(encoding="utf-8")
         current_hash = source_hash(current)
         if base_hash != current_hash:

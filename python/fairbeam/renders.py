@@ -27,7 +27,7 @@ NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}\.png$")
 BLEND_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}\.blend$")
 RESERVED_RE = re.compile(r"^(con|prn|aux|nul|com[0-9]|lpt[0-9])$", re.I)
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
-MAX_PNG = 48 * 1024 * 1024
+MAX_PNG = 128 * 1024 * 1024
 MAX_LISTED = 200
 
 
