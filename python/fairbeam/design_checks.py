@@ -42,7 +42,7 @@ EPS = 1e-9
 _DGAUSS_RATIO = 2.76
 WARN_CELLS = 20e6
 MAX_RATIO = 50
-MAX_CELLS_DEFAULT = 40e6
+MAX_CELLS_DEFAULT = 100e6
 # The end-criterion policy (src/designer/checks.ts END_DB_MIN / END_DB_MAX, the Solver field's min and
 # max): simulation.end_criteria_db is a number of dB from -300 (the lowest a run accepts, server.py
 # _settings) to -10. Above -10 dB a run stops before the fields have meaningfully decayed; this is
@@ -686,6 +686,11 @@ class _Lint:
             if air_cpw is not None and (air_cpw <= 0 or (cpw is not None and air_cpw > cpw)):
                 self.error("mesh.air_cells_per_wavelength", "cells-per-wavelength",
                            "air cells per wavelength must be > 0 and no greater than the metal and dielectric setting")
+        if m.get("min_cell") is not None:
+            path = "mesh.overrides.min_cell" if adaptive else "mesh.min_cell"
+            min_cell = self.ev(path, m["min_cell"])
+            if min_cell is not None and min_cell <= 0:
+                self.error(path, "expr", "minimum cell must be > 0")
         ff = self.d.get("far_field", {})
         for flag in ("circular", "complex_fields"):
             if flag in ff and not isinstance(ff[flag], bool):

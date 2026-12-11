@@ -478,7 +478,7 @@ class MeshChecks(unittest.TestCase):
         wide = copy.deepcopy(d)
         wide["simulation"]["f_min"], wide["simulation"]["f_max"] = 1.68, 240
         msg = errors(lint(wide, None, big))[0]["message"]
-        self.assertIn("over the server limit of 40 M cells", msg)
+        self.assertIn("over the server limit of 100 M cells", msg)
         self.assertNotIn("FAIRBEAM_MAX_CELLS", msg)
         self.assertIn("lower f max (cells of 0.0177 mm at 240 GHz): f max / f min = 143 is a very wide band", msg)
         self.assertNotIn("mostly air", msg, "the band is the cause; the air is its symptom")
@@ -506,8 +506,12 @@ class MeshChecks(unittest.TestCase):
             {"kind": "box", "start": [20, 20, "h + 1"], "stop": [20.001, 20.001, "h + 2"]}]})
         b = build_preview(None, {}, design=d)["bundle"]
         # the mesher keeps lines on both faces, 1 µm apart, and says so; the sliver is resolved (and
-        # its 1 µm cells make the timestep so small that the pulse cannot fit into the limit)
-        self.assertEqual(keys(lint(d, None, b)), ["error|run-too-long|simulation.max_timesteps", "info|mesh-fine-feature|mesh", "info|smallest-cell|mesh",
+        # its 1 µm cells make the timestep so small that the pulse cannot fit into the limit; checked against
+        # the original 2e11 cell-step budget, independent of the (configurable) default)
+        import fairbeam.design as design_module
+        with mock.patch.object(design_module, "RUN_BUDGET_CELL_STEPS", 2.0e11):
+            found = keys(lint(d, None, b))
+        self.assertEqual(found, ["error|run-too-long|simulation.max_timesteps", "info|mesh-fine-feature|mesh", "info|smallest-cell|mesh",
                                                   "warning|mesh-warning|mesh", "warning|mesh-warning|mesh"])
         self.assertIn("only 0.001 apart", next(x for x in lint(d, None, b) if x["code"] == "mesh-warning")["message"])
         # a mesh with no line inside the sliver's z extent: FDTD would drop it

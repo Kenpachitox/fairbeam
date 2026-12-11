@@ -101,7 +101,7 @@ const storeSrc = readFileSync(new URL("../src/designer/store.ts", import.meta.ur
 const panel = readFileSync(new URL("../src/designer/PythonPanel.tsx", import.meta.url), "utf8");
 assert.match(storeSrc, /edit\(\(d\) => replaceDesignContent\(d, next\), "", t\("history.applyPython"\)\)/, "Apply is one edit() call");
 assert.match(panel, /serverState\(\) !== "online"/, "Edit needs the connected run server");
-assert.match(panel, /disabled=\{source\(\) === null \|\| offline\(\)\}/, "the Edit button is disabled without a server");
+assert.match(panel, /disabled=\{editable\(\) === null \|\| offline\(\)\}/, "the Edit button is disabled without a server");
 assert.match(panel, /unapplied\(\) && !\(await confirmDraftDiscard/, "leaving Edit with unapplied changes asks first");
 assert.match(readFileSync(new URL("../src/editor/PythonSourceEditor.tsx", import.meta.url), "utf8"), /Mod-Enter/, "Ctrl/Cmd+Enter applies");
 

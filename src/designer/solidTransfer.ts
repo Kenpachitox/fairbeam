@@ -20,7 +20,7 @@ import type {
 } from "./types.ts";
 
 export const SOLID_TRANSFER_SCHEMA = "fairbeam.solid-transfer/1" as const;
-export const SOLID_TRANSFER_LIMIT = 4 * 1024 * 1024;
+export const SOLID_TRANSFER_LIMIT = 64 * 1024 * 1024;
 
 export interface SolidTransferPayload {
   schema: typeof SOLID_TRANSFER_SCHEMA;

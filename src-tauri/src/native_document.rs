@@ -15,7 +15,7 @@ use crate::server::{DocumentClient, DocumentOperation};
 use crate::Shell;
 
 const MAX_PENDING_OPENS: usize = 64;
-const MAX_JSON_IMPORT: u64 = 40 * 1024 * 1024;
+const MAX_JSON_IMPORT: u64 = 256 * 1024 * 1024;
 
 #[derive(Clone)]
 struct Grant {

@@ -26,8 +26,8 @@ from .design import DesignError, check_design
 from .modelfiles import _retry_busy
 
 SCHEMA = "fairbeam.document/1"
-MAX_DOCUMENT = 40 * 1024 * 1024
-MAX_RESULT = 200 * 1024 * 1024
+MAX_DOCUMENT = 256 * 1024 * 1024
+MAX_RESULT = 1024 * 1024 * 1024
 _HASH = re.compile(r"[0-9a-f]{64}\Z")
 
 

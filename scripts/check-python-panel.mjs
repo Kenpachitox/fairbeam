@@ -5,7 +5,7 @@ const panel = readFileSync(new URL("../src/designer/PythonPanel.tsx", import.met
 const store = readFileSync(new URL("../src/designer/store.ts", import.meta.url), "utf8");
 const core = readFileSync(new URL("../src/designer/sessionCore.ts", import.meta.url), "utf8");
 const css = readFileSync(new URL("../src/styles/python-panel.css", import.meta.url), "utf8");
-const exportArea = store.slice(store.indexOf("export async function exportPython()"), store.indexOf("// ------------------------------------------------------------------ structure operations"));
+const exportArea = store.slice(store.indexOf("export async function exportPython("), store.indexOf("// ------------------------------------------------------------------ structure operations"));
 
 assert.match(exportArea, /if \(dirty\(\)\)[\s\S]*?await save\(\)/, "Python export saves a dirty design first");
 assert.match(exportArea, /isDocumentCurrent\(document\)[\s\S]*?dirty\(\)\s*\|\|\s*saving\(\)\s*\|\|\s*conflict\(\)/, "export stops after navigation, edit, save, or conflict races");

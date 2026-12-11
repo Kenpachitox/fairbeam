@@ -72,16 +72,17 @@ class AutoBudget(unittest.TestCase):
         self.assertGreater(a["steps"], AUTO_MIN_TIMESTEPS)
         self.assertFalse(a["over_budget"])
         # a big mesh gets the floor, a tiny one the cap
-        self.assertEqual(auto_timesteps(4.0e-13, f_max, 4.0e6)["steps"], AUTO_MIN_TIMESTEPS)
+        self.assertEqual(auto_timesteps(4.0e-13, f_max, AUTO_BUDGET_CELL_STEPS / 1.0e4)["steps"], AUTO_MIN_TIMESTEPS)
         self.assertEqual(auto_timesteps(4.0e-13, f_max, 1.0e4)["steps"], AUTO_MAX_TIMESTEPS)
         self.assertAlmostEqual(a["pulse_steps"], pulse / (4.0e-13 * DT_SAFETY), places=3)
         # a 31 fs timestep: the pulse alone is ~58000 steps; the limit covers it and its decay, but the cost is too much
-        b = auto_timesteps(3.88e-14, f_max, 1.52e6)
+        nodes = 10 * RUN_BUDGET_CELL_STEPS / 2.3e5   # far more cell steps than the run budget
+        b = auto_timesteps(3.88e-14, f_max, nodes)
         self.assertGreater(b["pulse_steps"], 55000)
         self.assertGreaterEqual(b["steps"], 4 * b["pulse_steps"])
         self.assertEqual(b["steps"] % 10000, 0)
         self.assertTrue(b["over_budget"])
-        self.assertAlmostEqual(b["work"], 1.52e6 * 4 * b["pulse_steps"])
+        self.assertAlmostEqual(b["work"], nodes * 4 * b["pulse_steps"])
         self.assertGreater(b["work"], RUN_BUDGET_CELL_STEPS)
         # the same timestep on a tiny mesh is cheap: allowed, with the long limit
         c = auto_timesteps(3.88e-14, f_max, 2.0e4)

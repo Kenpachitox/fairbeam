@@ -622,7 +622,7 @@ fn reveal_design(app: AppHandle, id: String, path: String) -> Result<(), String>
     reveal_file(&design_reveal::validate(&root, &id, Path::new(&path))?)
 }
 
-const SAVE_LIMIT: usize = 200 * 1024 * 1024;
+const SAVE_LIMIT: usize = 1024 * 1024 * 1024;
 const SAVE_EXTENSIONS: &[&str] = &[
     "csv", "json", "py", "bas", "png", "pdf", "zip", "svg", "txt", "tsv", "jpg", "jpeg", "webp", "stl", "glb", "blend",
 ];

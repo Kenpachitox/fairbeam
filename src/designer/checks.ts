@@ -666,6 +666,11 @@ export function designChecks(d: Design): Check[] {
     if (airCpw !== null && (airCpw <= 0 || (cpw !== null && airCpw > cpw)))
       error("mesh.air_cells_per_wavelength", "cells-per-wavelength", "air cells per wavelength must be > 0 and no greater than the metal and dielectric setting");
   }
+  if (mesh.min_cell !== undefined && mesh.min_cell !== null) {
+    const path = rawMesh.mode === "design" ? "mesh.overrides.min_cell" : "mesh.min_cell";
+    const minCell = ev(path, mesh.min_cell);
+    if (minCell !== null && !(minCell > 0)) error(path, "expr", "minimum cell must be > 0");
+  }
   const ff = d.far_field ?? { enabled: true };
   if (ff.circular !== undefined && typeof ff.circular !== "boolean") error("far_field.circular", "expr", "circular must be true or false");
   if ("complex_fields" in ff && typeof ff.complex_fields !== "boolean") error("far_field.complex_fields", "expr", "complex_fields must be true or false");

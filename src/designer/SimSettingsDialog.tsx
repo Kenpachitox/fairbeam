@@ -13,6 +13,7 @@ import { setSimSettingsFocus, setSimSettingsOpen, setSimSettingsSection, simSett
 import { ExprField } from "./DesignPane";
 import FieldPlanesEditor, { addFieldPlane, fieldPlanes } from "./FieldPlanesEditor";
 import LocalMeshRegionsEditor from "./LocalMeshRegionsEditor";
+import ManualMeshEditor, { previewLines, uniformLines } from "./ManualMeshEditor";
 import { retainLocalMeshRegions } from "./localMeshRegions";
 import { setMeshView } from "./MeshView";
 import { cellsText, estimateText } from "./meshStats";
@@ -176,19 +177,43 @@ export default function SimSettingsDialog() {
   }, `mesh-${key}`);
   const toggleOverride = (key: string, checked: boolean, fallback: Expr | null) => setOverride(key, checked ? (currentAuto() ? autoSettings()[key] as Expr | null | undefined : undefined) ?? fallback : undefined);
   let previousLegacy: Design["mesh"] | undefined;
-  const setMode = (mode: string) => edit((x) => {
+  /** Lines to start a manual mesh with: the current preview's, else a uniform grid over the last known domain. */
+  const startingLines = (): Record<"x" | "y" | "z", Expr[]> => {
+    const lines = previewLines();
+    if (lines) return lines;
+    const domain = draftPreview()?.domain;
+    const axis = (k: number): Expr[] => {
+      const lo = domain?.min[k], hi = domain?.max[k];
+      return (lo !== undefined && hi !== undefined && uniformLines(lo, hi, (hi - lo) / 20)) || [-10, 0, 10];
+    };
+    return { x: axis(0), y: axis(1), z: axis(2) };
+  };
+  const currentMode = () => d().mesh.mode ?? "auto";
+  const setMode = (mode: string) => { if (mode !== currentMode()) edit((x) => {
+    if (mode === "manual") {
+      // the automatic settings are kept with the lines: "Switch to automatic mesh" restores them
+      const { lines: _lines, automatic: _automatic, axis_precision: _precision, local_regions: _regions, thin_metal, refine_features, ...settings } = x.mesh;
+      x.mesh = retainLocalMeshRegions(x.mesh, {
+        mode: "manual", lines: startingLines(),
+        automatic: JSON.parse(JSON.stringify({ ...settings, mode: settings.mode ?? "auto", refine_features })),
+        ...(thin_metal ? { thin_metal } : {}),
+      });
+      return;
+    }
     if (x.mesh.mode === "manual") {
       const settings = x.mesh.automatic;
-      x.mesh = retainLocalMeshRegions(x.mesh, { ...(settings ?? { mode: "design", overrides: {} }), thin_metal: x.mesh.thin_metal, refine_features: x.mesh.refine_features ?? settings?.refine_features });
-    } else if (mode === "design") {
+      x.mesh = retainLocalMeshRegions(x.mesh, { ...(settings ?? { mode: "design", overrides: {} }), thin_metal: x.mesh.thin_metal ?? settings?.thin_metal, refine_features: x.mesh.refine_features ?? settings?.refine_features });
+      if ((x.mesh.mode ?? "auto") === mode) return;
+    }
+    if (mode === "design") {
       if (x.mesh.mode !== "design") previousLegacy = JSON.parse(JSON.stringify(x.mesh));
       x.mesh.mode = "design";
-      for (const key of ["cells_per_wavelength", "pad", "edge_rule", "max_ratio", "air_cells_per_wavelength"]) delete (x.mesh as Record<string, unknown>)[key];
+      for (const key of ["cells_per_wavelength", "pad", "edge_rule", "max_ratio", "air_cells_per_wavelength", "min_cell"]) delete (x.mesh as Record<string, unknown>)[key];
       x.mesh.overrides ??= {};
     } else if (mode === "auto") {
       x.mesh = retainLocalMeshRegions(x.mesh, { ...(previousLegacy ?? { mode: "auto", cells_per_wavelength: 20, thin_metal: x.mesh.thin_metal }), refine_features: x.mesh.refine_features });
     }
-  }, "mesh-mode");
+  }, "mesh-mode"); };
   const est = () => draftEstimate(engine());
   const currents = () => d().monitors?.currents ?? [];
   const setCurrents = (v: Expr[]) => edit((x) => {
@@ -482,16 +507,14 @@ export default function SimSettingsDialog() {
                   value={manualMesh() ? "manual" : designMesh() ? "design" : "auto"}
                   onChange={(e) => setMode(e.currentTarget.value)}
                 >
-                  <Show when={manualMesh()}><option value="manual">{t("sim.mesh.mode.manual")}</option></Show>
                   <option value="design">{t("sim.mesh.mode.design")}</option>
                   {/* the old automatic mesh is only offered to a design that used it when the dialog opened */}
                   <Show when={offerClassic()}><option value="auto">{t("sim.mesh.mode.auto")}</option></Show>
+                  <option value="manual">{t("sim.mesh.mode.manual")}</option>
                 </select>
               </label>
               <Show when={manualMesh()}>
-                <p class="note">{t("sim.mesh.manualNote")}</p>
-                <dl class="kv"><For each={["x", "y", "z"] as const}>{(axis) => <><dt>{axis}</dt><dd>{t("sim.mesh.lineCount", { n: d().mesh.lines?.[axis]?.length ?? 0 })}</dd></>}</For></dl>
-                <button class="btn btn-ghost btn-sm" onClick={() => setMode("design")}>{t("sim.mesh.switchAuto")}</button>
+                <ManualMeshEditor onSwitchAuto={() => setMode(d().mesh.automatic?.mode ?? "design")} />
               </Show>
               <Show when={designMesh()}>
                 <p class="note">
@@ -510,6 +533,7 @@ export default function SimSettingsDialog() {
                       ["max_ratio", "sim.mesh.maxRatio", 1.4],
                       ["pad", "sim.mesh.airPadding", 0.25],
                       ["dielectric_cells", "sim.mesh.dielectricCells", 3],
+                      ["min_cell", "sim.mesh.minCell", 0.1],
                     ] as [string, string, Expr][]
                   }
                 >
@@ -588,6 +612,9 @@ export default function SimSettingsDialog() {
               </div>
               <ExprField optional label={t("sim.mesh.airCpwEmpty")} value={d().mesh.air_cells_per_wavelength ?? ""}
                 path="mesh.air_cells_per_wavelength" onChange={(v) => edit((x) => { x.mesh.air_cells_per_wavelength = v === "" ? null : v; }, "air-cpw")} />
+              <ExprField optional label={t("sim.mesh.minCellEmpty")} value={d().mesh.min_cell ?? ""}
+                path="mesh.min_cell" onChange={(v) => edit((x) => { if (v === "") delete x.mesh.min_cell; else x.mesh.min_cell = v; }, "min-cell")} />
+              <p class="note">{t("sim.mesh.minCell.hint")}</p>
               </Show>
               <Show when={!manualMesh()}>
                 <label class="dz-check">

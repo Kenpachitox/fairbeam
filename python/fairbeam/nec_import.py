@@ -15,8 +15,8 @@ import stat
 
 from . import nec
 
-MAX_BYTES = 1024 * 1024
-MAX_LINES = 4096
+MAX_BYTES = 16 * 1024 * 1024
+MAX_LINES = 200_000
 _NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eEdD][+-]?[0-9]+)?\Z")
 _INTEGER = re.compile(r"[+-]?[0-9]+\Z")
 _PATTERN = [0, 19, 37, 1000, 0, 0, 10, 10, 0, 0]

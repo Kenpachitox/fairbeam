@@ -98,14 +98,16 @@ LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
 LOOPBACK_PEERS = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
 DEFAULT_PORT = 5320
 MAX_BODY = 1 << 20
+# text sources travel whole in the body: a Python model (Apply, Save), a CST macro, a NEC deck
+MAX_SOURCE_BODY = 16 << 20
 # an unsaved design travels in the body of a preview and of a save: a design with mesh solids from a scan (a tooth from
 # micro-CT, about 30 000 triangles) is a few MB of JSON, so these two routes take more than the rest
-MAX_DESIGN_BODY = 32 << 20
+MAX_DESIGN_BODY = 256 << 20
 # PCB artwork import: the files travel base64-encoded in the JSON body (POST /api/import/pcb, and POST /api/designs
 # with pcb), so these two routes take a larger body than the rest
 MAX_PCB_FILES = 12
-MAX_PCB_FILE = 8_000_000            # bytes per file, decoded
-MAX_PCB_TOTAL = 16_000_000          # bytes of all files together, decoded
+MAX_PCB_FILE = 32_000_000           # bytes per file, decoded
+MAX_PCB_TOTAL = 64_000_000          # bytes of all files together, decoded
 MAX_PCB_BODY = MAX_PCB_TOTAL * 4 // 3 + (1 << 20)   # base64 grows the files by a third
 # one rendered PNG (POST /api/renders/<design>), base64 in the JSON body
 MAX_RENDER_BODY = renders.MAX_PNG * 4 // 3 + (1 << 20)
@@ -433,7 +435,7 @@ class ModelRegistry:
     (~0.5 s on every change of a model file, e.g. after each save). Otherwise, or when the worker
     fails, a one-shot ``python -m fairbeam.preview describe`` child does it."""
 
-    def __init__(self, models_dir: Path, python: str, timeout: float = 60.0, worker: "PreviewWorker | None" = None):
+    def __init__(self, models_dir: Path, python: str, timeout: float = 300.0, worker: "PreviewWorker | None" = None):
         self.models_dir = Path(models_dir)
         self.python = python
         self.timeout = timeout
@@ -516,7 +518,7 @@ class ModelRegistry:
 class PreviewWorker:
     """A persistent ``python -m fairbeam.preview worker`` child; restarted when it dies or hangs."""
 
-    def __init__(self, python: str, timeout: float = 30.0):
+    def __init__(self, python: str, timeout: float = float(os.environ.get("FAIRBEAM_PREVIEW_TIMEOUT_S", 180.0))):
         self.python = python
         self.timeout = timeout
         self.proc: subprocess.Popen | None = None
@@ -1435,7 +1437,12 @@ class App:
         try:
             return {"id": model_id, "source": to_python(d)}
         except DesignError as e:
-            raise ApiError(422, str(e), fields={e.where or "_": e.detail}) from None
+            # A design with errors still opens in the Python panel (to be fixed there): the script is
+            # written without the up-front checks, and the reason comes back as a warning.
+            try:
+                return {"id": model_id, "source": to_python(d, strict=False), "warning": str(e)}
+            except Exception:  # noqa: BLE001 - the strict error is the one worth reporting
+                raise ApiError(422, str(e), fields={e.where or "_": e.detail}) from None
 
     def design_from_python(self, body: dict) -> dict:
         """A Python model script as a design, not saved (the designer's Python panel, Apply)."""
@@ -2180,15 +2187,15 @@ class Handler(BaseHTTPRequestHandler):
             ("POST", r"/api/optimizations", lambda: self._json(201, app.submit_optimization(self._body()))),
             ("POST", r"/api/optimizations/([\w.-]+)/save-best", self._save_best),
             ("GET", r"/api/templates", lambda: self._json(200, app.templates_list())),
-            ("POST", r"/api/models", lambda: self._json(201, app.create_model(self._body()))),
-            ("POST", r"/api/examples/conversion-preview", lambda: self._json(200, app.preview_example_conversion(self._body()))),
-            ("POST", r"/api/examples/copy", lambda: self._json(201, app.copy_example(self._body()))),
+            ("POST", r"/api/models", lambda: self._json(201, app.create_model(self._body(MAX_SOURCE_BODY)))),
+            ("POST", r"/api/examples/conversion-preview", lambda: self._json(200, app.preview_example_conversion(self._body(MAX_SOURCE_BODY)))),
+            ("POST", r"/api/examples/copy", lambda: self._json(201, app.copy_example(self._body(MAX_SOURCE_BODY)))),
             ("GET", r"/api/models/([a-z][a-z0-9_]*)/source", lambda i: self._json(200, app.model_source(i))),
-            ("PUT", r"/api/models/([a-z][a-z0-9_]*)/source", lambda i: self._json(200, app.save_source(i, self._body()))),
+            ("PUT", r"/api/models/([a-z][a-z0-9_]*)/source", lambda i: self._json(200, app.save_source(i, self._body(MAX_SOURCE_BODY)))),
             ("POST", r"/api/designs", lambda: self._json(201, app.create_design(self._body(MAX_PCB_BODY)))),
-            ("POST", r"/api/design/from-python", lambda: self._json(200, app.design_from_python(self._body()))),
-            ("POST", r"/api/import/cst", lambda: self._json(200, app.import_cst(self._body()))),
-            ("POST", r"/api/nec/transfer", lambda: self._json(200, app.nec_transfer(self._body()))),
+            ("POST", r"/api/design/from-python", lambda: self._json(200, app.design_from_python(self._body(MAX_SOURCE_BODY)))),
+            ("POST", r"/api/import/cst", lambda: self._json(200, app.import_cst(self._body(MAX_SOURCE_BODY)))),
+            ("POST", r"/api/nec/transfer", lambda: self._json(200, app.nec_transfer(self._body(MAX_SOURCE_BODY)))),
             ("POST", r"/api/import/pcb", lambda: self._json(200, app.import_pcb(self._body(MAX_PCB_BODY)))),
             ("GET", r"/api/designs/([a-z][a-z0-9_]*)",
              lambda i: self._json(200, app.design_file(i))),

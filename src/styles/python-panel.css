@@ -38,4 +38,5 @@
 .python-panel-stale { display: flex; align-items: center; justify-content: space-between; gap: var(--al-space-2); padding: var(--al-space-2) var(--al-space-3); color: var(--al-warn); background: var(--al-warn-bg); border-bottom: 1px solid var(--al-border); font-size: var(--al-text-xs); }
 .python-panel-note { margin: var(--al-space-2) var(--al-space-3); font-size: var(--al-text-xs); color: var(--al-text-2); }
 .python-panel-note strong { color: var(--al-warn); font-weight: 600; }
+.python-panel-warning { color: var(--al-warn); }
 .python-panel-editor { overflow: hidden; }
